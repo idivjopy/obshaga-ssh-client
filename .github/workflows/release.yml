@@ -46,7 +46,8 @@ jobs:
           if (!(Test-Path $installer) -or !(Test-Path $blockmap)) { throw 'Installer assets missing' }
           $lines = foreach ($file in @($installer, $blockmap)) {
             $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
-            "$hash  $([IO.Path]::GetFileName($file))"
+            $assetName = [IO.Path]::GetFileName($file).Replace(' ', '.')
+            "$hash  $assetName"
           }
           [IO.File]::WriteAllLines((Join-Path $PWD 'release/SHA256SUMS.txt'), $lines, [Text.UTF8Encoding]::new($false))
           gh release create "v$version" $installer $blockmap 'release/SHA256SUMS.txt' --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --draft --title "Obshaga SSH Client $version" --notes-file "docs/public/releases/$version.md"
