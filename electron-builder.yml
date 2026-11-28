@@ -1,0 +1,23 @@
+appId: local.sshclient.desktop
+productName: SSH Client
+directories:
+  output: release
+files:
+  - dist/**/*
+  - package.json
+  - THIRD_PARTY_NOTICES.txt
+  - README.md
+  - COPYRIGHT.md
+  - SECURITY.md
+  - CHANGELOG.md
+  - assets/**/*
+asar: true
+win:
+  target: nsis
+  signExecutable: false
+  icon: assets/app.ico
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
