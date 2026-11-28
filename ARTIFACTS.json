@@ -1,0 +1,18 @@
+{
+  "version": "0.1.1",
+  "type": "archived-binary-release",
+  "source_snapshot_available": false,
+  "archived_on": "2026-11-28",
+  "assets": [
+    {
+      "name": "SSH Client Setup 0.1.1.exe",
+      "size_bytes": 126630516,
+      "sha256": "d3d26d9ad741cf6775f5ee5d841b47af7d6a13c4b6e62d7411d224916f2ea4b5"
+    },
+    {
+      "name": "SSH Client Setup 0.1.1.exe.blockmap",
+      "size_bytes": 132948,
+      "sha256": "887e11d521b973ba836ece16bb66843381a14bff985d34b861382f2e8945d9d6"
+    }
+  ]
+}
