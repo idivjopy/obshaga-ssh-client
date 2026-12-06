@@ -129,7 +129,12 @@ export class ProfileStore {
         version: 1,
         profiles: [],
         folders: [],
-        settings: { theme: "dark", fontSize: 14, commandHints: true },
+        settings: {
+          theme: "system",
+          appearance: "graphite",
+          fontSize: 14,
+          commandHints: true,
+        },
       },
     );
   }

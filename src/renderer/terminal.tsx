@@ -17,16 +17,25 @@ import {
   type CommandHint,
 } from "./command-help";
 import "@xterm/xterm/css/xterm.css";
+import type { Appearance } from "../shared/contracts";
+
+const terminalBackground: Record<Appearance, string> = {
+  graphite: "#171d24",
+  midnight: "#080d14",
+  oled: "#000000",
+};
 export const outputHandlers = new Map<string, (data: Uint8Array) => void>();
 export function TerminalView({
   id,
   active,
   fontSize,
+  appearance,
   commandHints,
 }: {
   id: string;
   active: boolean;
   fontSize: number;
+  appearance: Appearance;
   commandHints: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
@@ -50,7 +59,7 @@ export function TerminalView({
       scrollback: 10000,
       allowProposedApi: false,
       theme: {
-        background: "#171d24",
+        background: terminalBackground[appearance],
         foreground: "#dce5ee",
         cursor: "#a8cce8",
         selectionBackground: "#456580",
@@ -156,6 +165,15 @@ export function TerminalView({
     };
   }, [id]);
   useEffect(() => {
+    const terminal = term.current;
+    if (terminal) {
+      terminal.options.theme = {
+        ...terminal.options.theme,
+        background: terminalBackground[appearance],
+      };
+    }
+  }, [appearance]);
+  useEffect(() => {
     commandHintsEnabled.current = commandHints;
     if (!commandHints) {
       commandLine.current = "";
@@ -174,13 +192,23 @@ export function TerminalView({
   useEffect(() => {
     if (active) {
       const restoreFocus = () => {
-        if (container.current?.offsetWidth && !document.querySelector("dialog[open]") && !container.current.parentElement?.querySelector(".terminal-search"))
+        if (
+          container.current?.offsetWidth &&
+          !document.querySelector("dialog[open]") &&
+          !container.current.parentElement?.querySelector(".terminal-search")
+        )
           term.current?.focus();
       };
       window.addEventListener("focus", restoreFocus);
       const returnFromControls = (event: PointerEvent) => {
         const target = event.target;
-        if (!(target instanceof Element) || target.closest("input, textarea, select, [contenteditable=true], dialog, .terminal-mount")) return;
+        if (
+          !(target instanceof Element) ||
+          target.closest(
+            "input, textarea, select, [contenteditable=true], dialog, .terminal-mount",
+          )
+        )
+          return;
         requestAnimationFrame(restoreFocus);
       };
       document.addEventListener("pointerup", returnFromControls);

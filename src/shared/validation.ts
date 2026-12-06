@@ -38,7 +38,8 @@ export const folderSchema = z
   .strict();
 export const settingsSchema = z
   .object({
-    theme: z.enum(["dark", "light"]),
+    theme: z.enum(["dark", "light", "system"]),
+    appearance: z.enum(["graphite", "midnight", "oled"]).default("graphite"),
     fontSize: z.number().int().min(10).max(28),
     commandHints: z.boolean().default(true),
     layout: z

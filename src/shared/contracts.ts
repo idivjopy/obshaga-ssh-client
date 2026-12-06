@@ -17,8 +17,11 @@ export interface Folder {
   name: string;
   parentId: string | null;
 }
+export type ColorScheme = "dark" | "light";
+export type Appearance = "graphite" | "midnight" | "oled";
 export interface Settings {
-  theme: "dark" | "light";
+  theme: ColorScheme | "system";
+  appearance: Appearance;
   fontSize: number;
   commandHints: boolean;
   layout?: {

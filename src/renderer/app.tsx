@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Plus,
   Folder,
@@ -20,8 +26,6 @@ import {
   PanelRightOpen,
   Upload,
   Download,
-  Sun,
-  Moon,
   Terminal,
   Zap,
   ArrowDownUp,
@@ -45,10 +49,24 @@ const defaultLibrary: Library = {
   version: 1,
   profiles: [],
   folders: [],
-  settings: { theme: "dark", fontSize: 14, commandHints: true },
+  settings: {
+    theme: "system",
+    appearance: "graphite",
+    fontSize: 14,
+    commandHints: true,
+  },
 };
 export function App() {
   const [library, setLibrary] = useState<Library>(defaultLibrary);
+  const [systemDark, setSystemDark] = useState(
+    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
+  );
+  const colorScheme =
+    library.settings.theme === "system"
+      ? systemDark
+        ? "dark"
+        : "light"
+      : library.settings.theme;
   const [loaded, setLoaded] = useState(false);
   const [fatal, setFatal] = useState("");
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
@@ -165,8 +183,16 @@ export function App() {
     };
   }, [notify]);
   useEffect(() => {
-    document.documentElement.dataset.theme = library.settings.theme;
-  }, [library.settings.theme]);
+    const preference = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = () => setSystemDark(preference.matches);
+    preference.addEventListener("change", update);
+    update();
+    return () => preference.removeEventListener("change", update);
+  }, []);
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = colorScheme;
+    document.documentElement.dataset.appearance = library.settings.appearance;
+  }, [colorScheme, library.settings.appearance]);
   useEffect(() => {
     const guard = (event: BeforeUnloadEvent) => {
       if ([...dirty.current.values()].some(Boolean)) {
@@ -690,6 +716,7 @@ export function App() {
                 session={session}
                 active={activeId === session.id}
                 settings={library.settings}
+                colorScheme={colorScheme}
                 filesVisible={rightVisible}
                 fileWidth={fileWidth}
                 setFileWidth={setFileWidth}
@@ -868,35 +895,42 @@ export function App() {
         <Modal title="Настройки" onClose={() => setSettingsOpen(false)}>
           <div className="dialog-content settings-content">
             <label>
-              Оформление
-              <div className="segmented">
-                <button
-                  aria-pressed={library.settings.theme === "dark"}
-                  onClick={() =>
-                    execute(
-                      window.ssh
-                        .settings({ ...library.settings, theme: "dark" })
-                        .then(setLibrary),
-                    )
-                  }
-                >
-                  <Moon size={16} />
-                  Тёмное
-                </button>
-                <button
-                  aria-pressed={library.settings.theme === "light"}
-                  onClick={() =>
-                    execute(
-                      window.ssh
-                        .settings({ ...library.settings, theme: "light" })
-                        .then(setLibrary),
-                    )
-                  }
-                >
-                  <Sun size={16} />
-                  Светлое
-                </button>
-              </div>
+              Стиль оформления
+              <select
+                value={library.settings.appearance}
+                onChange={(event) => {
+                  const appearance = event.currentTarget
+                    .value as Library["settings"]["appearance"];
+                  execute(
+                    window.ssh
+                      .settings({ ...settingsRef.current, appearance })
+                      .then(setLibrary),
+                  );
+                }}
+              >
+                <option value="graphite">Системный графит</option>
+                <option value="midnight">Полночный синий</option>
+                <option value="oled">OLED фокус</option>
+              </select>
+            </label>
+            <label>
+              Цветовая тема
+              <select
+                value={library.settings.theme}
+                onChange={(event) => {
+                  const theme = event.currentTarget
+                    .value as Library["settings"]["theme"];
+                  execute(
+                    window.ssh
+                      .settings({ ...settingsRef.current, theme })
+                      .then(setLibrary),
+                  );
+                }}
+              >
+                <option value="system">Как в Windows</option>
+                <option value="dark">Тёмная</option>
+                <option value="light">Светлая</option>
+              </select>
             </label>
             <label>
               Размер шрифта терминала

@@ -6,6 +6,7 @@ import {
   safeStorage,
   clipboard,
   Menu,
+  nativeTheme,
 } from "electron";
 import { promises as fs } from "node:fs";
 import path from "node:path";
@@ -54,6 +55,8 @@ else {
         },
       });
       const profiles = new ProfileStore(directory, secrets);
+      const saved = await profiles.read().catch(() => undefined);
+      nativeTheme.themeSource = saved?.settings.theme ?? "system";
       const emit = (event: AppEvent) => {
         if (window && !window.isDestroyed())
           window.webContents.send("ssh:event", event);
@@ -69,7 +72,9 @@ else {
         minWidth: 920,
         minHeight: 620,
         icon: path.join(__dirname, "../../assets/app.ico"),
-        backgroundColor: "#20262d",
+        backgroundColor: nativeTheme.shouldUseDarkColors
+          ? "#20262d"
+          : "#f1f4f7",
         title: "SSH Client",
         show: false,
         webPreferences: {
@@ -137,9 +142,11 @@ else {
       handle("deleteProfile", identifier, (id) => profiles.remove(id));
       handle("saveFolder", folderSchema, (folder) => profiles.folder(folder));
       handle("deleteFolder", identifier, (id) => profiles.removeFolder(id));
-      handle("settings", settingsSchema, (settings) =>
-        profiles.settings(settings),
-      );
+      handle("settings", settingsSchema, async (settings) => {
+        const library = await profiles.settings(settings);
+        nativeTheme.themeSource = library.settings.theme;
+        return library;
+      });
       handle("chooseKey", noArgs, async () => {
         const result = await dialog.showOpenDialog(currentWindow, {
           title: "Выберите закрытый SSH-ключ",
@@ -268,7 +275,9 @@ else {
         sessions.get(id);
         for (const local of paths) {
           if (!path.isAbsolute(local) || !(await fs.stat(local)).isFile())
-            throw new Error("Перетаскивайте обычные файлы. Передача папок пока не поддерживается.");
+            throw new Error(
+              "Перетаскивайте обычные файлы. Передача папок пока не поддерживается.",
+            );
           const remote = path.posix.join(target, path.basename(local));
           const list = await files.list(id, target);
           let replace = false;
@@ -294,17 +303,48 @@ else {
         });
         if (!choice.canceled) await uploadPaths(id, target, choice.filePaths);
       });
-      handle("uploadDropped", z.tuple([
-        identifier, remotePath,
-        z.array(z.string().min(1).max(32768).refine((value) => !value.includes("\0"))).min(1).max(1000),
-      ]), ([id, target, paths]) => uploadPaths(id, target, paths));
+      handle(
+        "uploadDropped",
+        z.tuple([
+          identifier,
+          remotePath,
+          z
+            .array(
+              z
+                .string()
+                .min(1)
+                .max(32768)
+                .refine((value) => !value.includes("\0")),
+            )
+            .min(1)
+            .max(1000),
+        ]),
+        ([id, target, paths]) => uploadPaths(id, target, paths),
+      );
       handle("prepareDrag", sessionPath, async ([id, target]) => {
         const listing = await files.list(id, path.posix.dirname(target));
-        if (!listing.entries.some((entry) => entry.path === target && entry.kind === "file"))
-          throw new Error("Перетаскивать с сервера можно только обычные файлы.");
-        const temp = await fs.mkdtemp(path.join(app.getPath("temp"), "ssh-client-drag-"));
-        const name = path.posix.basename(target).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/, "") || "download";
-        const local = path.join(temp, /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name) ? `_${name}` : name);
+        if (
+          !listing.entries.some(
+            (entry) => entry.path === target && entry.kind === "file",
+          )
+        )
+          throw new Error(
+            "Перетаскивать с сервера можно только обычные файлы.",
+          );
+        const temp = await fs.mkdtemp(
+          path.join(app.getPath("temp"), "ssh-client-drag-"),
+        );
+        const name =
+          path.posix
+            .basename(target)
+            .replace(/[<>:"/\\|?*\x00-\x1f]/g, "_")
+            .replace(/[. ]+$/, "") || "download";
+        const local = path.join(
+          temp,
+          /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i.test(name)
+            ? `_${name}`
+            : name,
+        );
         await files.transfer(id, "download", local, target, false, true);
         sessions.get(id);
         const token = randomUUID();
@@ -312,15 +352,24 @@ else {
         return token;
       });
       ipcMain.on("ssh:startDrag", (event, token: unknown) => {
-        if (event.sender !== currentWindow.webContents ||
-            event.senderFrame !== currentWindow.webContents.mainFrame ||
-            event.senderFrame?.url !== rendererUrl || typeof token !== "string") return;
+        if (
+          event.sender !== currentWindow.webContents ||
+          event.senderFrame !== currentWindow.webContents.mainFrame ||
+          event.senderFrame?.url !== rendererUrl ||
+          typeof token !== "string"
+        )
+          return;
         const prepared = dragFiles.get(token);
         if (!prepared) return;
         try {
           sessions.get(prepared.sessionId);
-          event.sender.startDrag({ file: prepared.local, icon: path.join(__dirname, "../../assets/app.png") });
-        } catch { /* A closed session cannot start a new drag. */ }
+          event.sender.startDrag({
+            file: prepared.local,
+            icon: path.join(__dirname, "../../assets/app.png"),
+          });
+        } catch {
+          /* A closed session cannot start a new drag. */
+        }
       });
       handle("download", sessionPath, async ([id, target]) => {
         sessions.get(id);

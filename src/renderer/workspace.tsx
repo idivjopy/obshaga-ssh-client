@@ -29,6 +29,7 @@ import type {
   RemoteEntry,
   SessionInfo,
   Settings,
+  ColorScheme,
 } from "../shared/contracts";
 interface OpenDoc {
   document: RemoteDocument;
@@ -65,6 +66,7 @@ export function Workspace({
   session,
   active,
   settings,
+  colorScheme,
   filesVisible,
   fileWidth,
   setFileWidth,
@@ -75,6 +77,7 @@ export function Workspace({
   session: SessionInfo;
   active: boolean;
   settings: Settings;
+  colorScheme: ColorScheme;
   filesVisible: boolean;
   fileWidth: number;
   setFileWidth: React.Dispatch<React.SetStateAction<number>>;
@@ -93,7 +96,10 @@ export function Workspace({
   const [selected, setSelected] = useState<RemoteEntry | null>(null);
   const [filter, setFilter] = useState("");
   const [dropping, setDropping] = useState(false);
-  const [dragFile, setDragFile] = useState<{ path: string; token?: string } | null>(null);
+  const [dragFile, setDragFile] = useState<{
+    path: string;
+    token?: string;
+  } | null>(null);
   const preparingDrag = useRef(false);
   const prepareDrag = async (entry: RemoteEntry) => {
     if (preparingDrag.current || entry.kind !== "file") return;
@@ -357,6 +363,7 @@ export function Workspace({
             id={session.id}
             active={active && view === "terminal"}
             fontSize={settings.fontSize}
+            appearance={settings.appearance}
             commandHints={settings.commandHints}
           />
         </div>
@@ -388,7 +395,7 @@ export function Workspace({
             </div>
             <CodeEditor
               document={d.document}
-              theme={settings.theme}
+              theme={colorScheme}
               onChange={(text) =>
                 setDocs((current) =>
                   current.map((item) =>
@@ -419,14 +426,22 @@ export function Workspace({
             if (connected) setDropping(true);
           }}
           onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+            if (
+              !event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
               setDropping(false);
           }}
           onDrop={(event) => {
             event.preventDefault();
             setDropping(false);
             if (!connected || !event.dataTransfer.files.length) return;
-            run(window.ssh.uploadDropped(session.id, directory, Array.from(event.dataTransfer.files)));
+            run(
+              window.ssh.uploadDropped(
+                session.id,
+                directory,
+                Array.from(event.dataTransfer.files),
+              ),
+            );
           }}
           style={{ width: fileWidth }}
           aria-label="Файлы активного сервера"
@@ -616,7 +631,7 @@ export function Workspace({
               <div>
                 {selected.kind === "file" && (
                   <button
-                    disabled={!connected || !!dragFile && !dragFile.token}
+                    disabled={!connected || (!!dragFile && !dragFile.token)}
                     title="Скачать временную копию для перетаскивания в Проводник"
                     onClick={() => void prepareDrag(selected)}
                   >

@@ -76,22 +76,53 @@ try {
     app.getAppMetrics().reduce((n, p) => n + p.memory.workingSetSize, 0),
   );
   await page.getByRole("tab").nth(0).click();
-  await page.waitForFunction(() => document.activeElement?.classList.contains("xterm-helper-textarea"));
+  await page.waitForFunction(() =>
+    document.activeElement?.classList.contains("xterm-helper-textarea"),
+  );
   await page.locator(".session-workspace:visible .path-input input").focus();
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-  await page.waitForFunction(() => document.activeElement?.classList.contains("xterm-helper-textarea"));
-  const geometry = await page.locator(".session-workspace:visible .terminal-mount").evaluate((mount) => {
-    const outer = mount.getBoundingClientRect();
-    const screen = mount.querySelector(".xterm-screen").getBoundingClientRect();
-    const scrollbar = mount.querySelector(".scrollbar.vertical")?.getBoundingClientRect();
-    return { right: screen.right, bottom: screen.bottom, outerRight: outer.right, outerBottom: outer.bottom, scrollbarLeft: scrollbar?.left };
-  });
-  assert.ok(geometry.right <= geometry.outerRight && geometry.bottom <= geometry.outerBottom, "Terminal text must fit inside its mount");
-  if (geometry.scrollbarLeft) assert.ok(geometry.right <= geometry.scrollbarLeft, "Scrollbar must not overlap terminal text");
-  const remoteRow = page.locator(".session-workspace:visible .file-row").filter({ hasText: "app.yaml" });
+  await page.waitForFunction(() =>
+    document.activeElement?.classList.contains("xterm-helper-textarea"),
+  );
+  const geometry = await page
+    .locator(".session-workspace:visible .terminal-mount")
+    .evaluate((mount) => {
+      const outer = mount.getBoundingClientRect();
+      const screen = mount
+        .querySelector(".xterm-screen")
+        .getBoundingClientRect();
+      const scrollbar = mount
+        .querySelector(".scrollbar.vertical")
+        ?.getBoundingClientRect();
+      return {
+        right: screen.right,
+        bottom: screen.bottom,
+        outerRight: outer.right,
+        outerBottom: outer.bottom,
+        scrollbarLeft: scrollbar?.left,
+      };
+    });
+  assert.ok(
+    geometry.right <= geometry.outerRight &&
+      geometry.bottom <= geometry.outerBottom,
+    "Terminal text must fit inside its mount",
+  );
+  if (geometry.scrollbarLeft)
+    assert.ok(
+      geometry.right <= geometry.scrollbarLeft,
+      "Scrollbar must not overlap terminal text",
+    );
+  const remoteRow = page
+    .locator(".session-workspace:visible .file-row")
+    .filter({ hasText: "app.yaml" });
   await remoteRow.click();
-  await page.getByRole("button", { name: "Подготовить к перетаскиванию", exact: true }).click();
-  await page.locator(".session-workspace:visible .file-drag-help").filter({ hasText: "готов" }).waitFor();
+  await page
+    .getByRole("button", { name: "Подготовить к перетаскиванию", exact: true })
+    .click();
+  await page
+    .locator(".session-workspace:visible .file-drag-help")
+    .filter({ hasText: "готов" })
+    .waitFor();
   await remoteRow.evaluate((row) => {
     // Verify readiness via UI; native Explorer destination is checked manually.
     row.setAttribute("data-drag-ready", String(row.draggable));
@@ -109,11 +140,26 @@ try {
   await page.evaluate(() => {
     const transfer = new DataTransfer();
     transfer.items.add(document.querySelector("#smoke-drop-file").files[0]);
-    document.querySelector(".session-workspace[style*='flex'] .files-pane").dispatchEvent(new DragEvent("drop", { bubbles: true, cancelable: true, dataTransfer: transfer }));
+    document
+      .querySelector(".session-workspace[style*='flex'] .files-pane")
+      .dispatchEvent(
+        new DragEvent("drop", {
+          bubbles: true,
+          cancelable: true,
+          dataTransfer: transfer,
+        }),
+      );
     document.querySelector("#smoke-drop-file").remove();
   });
-  await page.waitForFunction(() => [...document.querySelectorAll(".session-workspace .file-row")].some((row) => row.textContent.includes("drop-upload.txt")));
-  assert.equal(fixture.nodes.get("/app/drop-upload.txt").bytes.toString(), "uploaded by drop");
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll(".session-workspace .file-row")].some((row) =>
+      row.textContent.includes("drop-upload.txt"),
+    ),
+  );
+  assert.equal(
+    fixture.nodes.get("/app/drop-upload.txt").bytes.toString(),
+    "uploaded by drop",
+  );
   await page
     .locator(".session-workspace:visible .xterm-helper-textarea")
     .focus();
@@ -235,7 +281,35 @@ try {
   assert.ok(!secrets.includes("test-password"));
   assert.deepEqual(errors, []);
   await page.getByRole("button", { name: "Настройки", exact: true }).click();
-  await page.getByRole("button", { name: "Светлое", exact: true }).click();
+  const appearance = page.getByLabel("Стиль оформления");
+  const theme = page.getByLabel("Цветовая тема");
+  await theme.selectOption("system");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.waitForFunction(
+    () => document.documentElement.dataset.theme === "dark",
+  );
+  for (const style of ["graphite", "midnight", "oled"]) {
+    await appearance.selectOption(style);
+    await page.waitForFunction(
+      (value) => document.documentElement.dataset.appearance === value,
+      style,
+    );
+    await page.getByRole("button", { name: "Готово", exact: true }).click();
+    await page.screenshot({
+      path: path.join(results, `appearance-${style}.png`),
+    });
+    await page.getByRole("button", { name: "Настройки", exact: true }).click();
+  }
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.waitForFunction(
+    () => document.documentElement.dataset.theme === "light",
+  );
+  assert.equal(
+    await desktop.evaluate(({ nativeTheme }) => nativeTheme.themeSource),
+    "system",
+  );
+  await page.emulateMedia({ colorScheme: null });
+  await theme.selectOption("light");
   await page.waitForFunction(
     () => document.documentElement.dataset.theme === "light",
   );
@@ -270,6 +344,10 @@ try {
     document.querySelector(".session-tab .connection-dot.connected"),
   );
   assert.equal(await restored.locator("dialog[open]").count(), 0);
+  assert.equal(
+    await restored.locator("html").getAttribute("data-appearance"),
+    "oled",
+  );
   assert.equal(
     await restored.locator("html").getAttribute("data-theme"),
     "light",
