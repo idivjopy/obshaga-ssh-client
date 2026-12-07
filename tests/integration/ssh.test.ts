@@ -81,7 +81,10 @@ afterEach(async () => {
 describe("Real SSH2/SFTP transport against isolated fixture", () => {
   it("reconnects a disconnected transport under the same id without closing another tab", async () => {
     setup(true, "test-password");
-    const first = sessions.create(profile(), "test-password");
+    const first = sessions.create(
+      { ...profile(), secret: "test-password" } as Profile,
+      "test-password",
+    );
     const other = sessions.create(profile(), "test-password");
     await until(() =>
       [first, other].every(
@@ -89,6 +92,7 @@ describe("Real SSH2/SFTP transport against isolated fixture", () => {
       ),
     );
     const old = sessions.get(first.id);
+    expect(old.profile).not.toHaveProperty("secret");
     const untouched = sessions.get(other.id);
     sessions.disconnect(first.id);
     expect(sessions.reconnect(first.id).id).toBe(first.id);

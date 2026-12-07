@@ -97,7 +97,7 @@ export class Sessions {
     };
     const s: LiveSession = {
       info,
-      profile,
+      profile: { ...info.profile, secretRef: profile.secretRef },
       client: new Client(),
       attached: previous?.attached ?? false,
       pending: [],
@@ -110,7 +110,7 @@ export class Sessions {
     };
     this.sessions.set(info.id, s);
     setTimeout(() => {
-      void this.start(s, profile).catch((error) => this.fail(s, error));
+      void this.start(s, s.profile).catch((error) => this.fail(s, error));
     }, 0);
     return info;
   }
