@@ -79,6 +79,25 @@ afterEach(async () => {
   await fs.rm(directory, { recursive: true, force: true });
 });
 describe("Real SSH2/SFTP transport against isolated fixture", () => {
+  it("reconnects a disconnected transport under the same id without closing another tab", async () => {
+    setup(true, "test-password");
+    const first = sessions.create(profile(), "test-password");
+    const other = sessions.create(profile(), "test-password");
+    await until(() =>
+      [first, other].every(
+        ({ id }) => sessions.get(id).info.state === "connected",
+      ),
+    );
+    const old = sessions.get(first.id);
+    const untouched = sessions.get(other.id);
+    sessions.disconnect(first.id);
+    expect(sessions.reconnect(first.id).id).toBe(first.id);
+    await until(() => sessions.get(first.id).info.state === "connected");
+    expect(sessions.get(first.id).client).not.toBe(old.client);
+    expect(sessions.get(other.id)).toBe(untouched);
+    expect(untouched.info.state).toBe("connected");
+    expect(sessions.sessions.size).toBe(2);
+  });
   it("does not authenticate before the server key is accepted", async () => {
     setup(false);
     const session = sessions.create(profile(), "test-password");
@@ -288,17 +307,21 @@ describe("Real SSH2/SFTP transport against isolated fixture", () => {
     );
     expect((await fs.readFile(local)).equals(bytes)).toBe(true);
   });
-    it("waits for a complete drag copy and propagates transfer failures", async () => {
-      const s = sessions.create(profile(), "test-password");
-      await until(() => sessions.get(s.id).info.state === "connected");
-      const files = new Files(sessions);
-      const local = path.join(directory, "drag.yaml");
-      await files.transfer(s.id, "download", local, "/app/app.yaml", false, true);
-      expect(await fs.readFile(local, "utf8")).toBe(fixture.nodes.get("/app/app.yaml")!.bytes.toString());
-      const invalid = path.join(directory, "missing-parent", "drag.yaml");
-      await expect(files.transfer(s.id, "download", invalid, "/app/app.yaml", false, true)).rejects.toThrow();
-    });
-    it("preserves BOM and a literal leading zero-width no-break character", async () => {
+  it("waits for a complete drag copy and propagates transfer failures", async () => {
+    const s = sessions.create(profile(), "test-password");
+    await until(() => sessions.get(s.id).info.state === "connected");
+    const files = new Files(sessions);
+    const local = path.join(directory, "drag.yaml");
+    await files.transfer(s.id, "download", local, "/app/app.yaml", false, true);
+    expect(await fs.readFile(local, "utf8")).toBe(
+      fixture.nodes.get("/app/app.yaml")!.bytes.toString(),
+    );
+    const invalid = path.join(directory, "missing-parent", "drag.yaml");
+    await expect(
+      files.transfer(s.id, "download", invalid, "/app/app.yaml", false, true),
+    ).rejects.toThrow();
+  });
+  it("preserves BOM and a literal leading zero-width no-break character", async () => {
     const s = sessions.create(profile(), "test-password");
     await until(() => sessions.get(s.id).info.state === "connected");
     const files = new Files(sessions);

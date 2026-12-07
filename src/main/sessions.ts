@@ -27,6 +27,7 @@ interface Pending {
 }
 export interface LiveSession {
   info: SessionInfo;
+  profile: Profile;
   client: Client;
   shell?: ClientChannel;
   sftp?: SFTPWrapper;
@@ -64,7 +65,7 @@ export class Sessions {
       return data;
     });
   }
-  create(profile: Profile, secret?: string) {
+  create(profile: Profile, secret?: string, previous?: LiveSession) {
     // Profile ids identify saved settings; every connection receives its own session id.
     const {
       id,
@@ -79,7 +80,7 @@ export class Sessions {
       favorite,
     } = profile;
     const info: SessionInfo = {
-      id: randomUUID(),
+      id: previous?.info.id ?? randomUUID(),
       profile: {
         id,
         name,
@@ -96,20 +97,28 @@ export class Sessions {
     };
     const s: LiveSession = {
       info,
+      profile,
       client: new Client(),
-      attached: false,
+      attached: previous?.attached ?? false,
       pending: [],
       pendingBytes: 0,
       inFlight: 0,
       secret,
       ended: false,
-      cols: 100,
-      rows: 30,
+      cols: previous?.cols ?? 100,
+      rows: previous?.rows ?? 30,
     };
     this.sessions.set(info.id, s);
     setTimeout(() => {
       void this.start(s, profile).catch((error) => this.fail(s, error));
     }, 0);
+    return info;
+  }
+  reconnect(id: string) {
+    const previous = this.get(id);
+    if (!previous.ended) throw new Error("Сессия ещё активна");
+    const info = this.create(previous.profile, undefined, previous);
+    this.emit({ kind: "session", session: info });
     return info;
   }
   get(id: string) {

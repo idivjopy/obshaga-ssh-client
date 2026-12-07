@@ -201,6 +201,9 @@ export function App() {
       }
     };
     window.addEventListener("beforeunload", guard);
+    void window.ssh
+      .dirtyEditors([...dirty.current.values()].some(Boolean))
+      .catch(() => {});
     return () => window.removeEventListener("beforeunload", guard);
   }, [dirtyRevision]);
   const onDirty = useCallback((id: string, value: boolean) => {
@@ -722,12 +725,7 @@ export function App() {
                 setFileWidth={setFileWidth}
                 onDirty={onDirty}
                 notify={notify}
-                onReconnect={() =>
-                  void connect(
-                    library.profiles.find((p) => p.id === session.profile.id) ||
-                      session.profile,
-                  )
-                }
+                onReconnect={() => execute(window.ssh.reconnect(session.id))}
               />
             ))
           )}
@@ -1004,6 +1002,9 @@ export function App() {
             </p>
           </div>
           <footer>
+            <button onClick={() => execute(window.ssh.checkForUpdates())}>
+              Проверить обновления
+            </button>
             <button className="primary" onClick={() => setSettingsOpen(false)}>
               Готово
             </button>

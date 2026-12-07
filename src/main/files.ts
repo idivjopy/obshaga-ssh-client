@@ -71,6 +71,9 @@ export class Files {
   >();
   private waiting: (() => void)[] = [];
   private running = 0;
+  hasPendingTransfers() {
+    return this.running > 0 || this.waiting.length > 0;
+  }
   constructor(private sessions: Sessions) {}
   async list(id: string, target: string) {
     const sftp = await this.sessions.sftp(id);

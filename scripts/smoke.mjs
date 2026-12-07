@@ -260,6 +260,26 @@ try {
   assert.match(terminalTexts[0], /first-tab/);
   assert.doesNotMatch(terminalTexts[0], /second-tab/);
   assert.match(terminalTexts[1], /second-tab/);
+  await page
+    .getByRole("button", { name: "Отключить активную сессию", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "Переподключиться", exact: true })
+    .click();
+  await page.waitForFunction(
+    () =>
+      document.querySelectorAll(".session-tab .connection-dot.connected")
+        .length === 3,
+  );
+  assert.equal(await page.getByRole("tab").count(), 3);
+  const reconnected = page.locator(".session-workspace:visible .xterm-screen");
+  assert.match((await reconnected.textContent()) || "", /first-tab/);
+  await page
+    .locator(".session-workspace:visible .xterm-helper-textarea")
+    .focus();
+  await page.keyboard.type("reconnected-tab");
+  await page.keyboard.press("Enter");
+  await reconnected.getByText(/session-4: reconnected-tab/).waitFor();
   await page.screenshot({
     path: path.join(results, "three-tabs-terminal.png"),
   });
@@ -271,7 +291,7 @@ try {
   await page.waitForFunction(
     () => document.querySelectorAll(".session-tab").length === 2,
   );
-  assert.equal(fixture.attempts.filter((m) => m === "password").length, 3);
+  assert.equal(fixture.attempts.filter((m) => m === "password").length, 4);
   const profiles = JSON.parse(
     await readFile(path.join(data, "profiles.json"), "utf8"),
   );

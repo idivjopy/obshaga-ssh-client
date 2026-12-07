@@ -34,6 +34,7 @@ jobs:
       - run: npm run dist:win -- --publish never
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - run: node scripts/verify-update-feed.mjs
       - name: Create checksums and draft release
         shell: pwsh
         env:
@@ -41,14 +42,15 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          $installer = "release/SSH Client Setup $version.exe"
+          $installer = "release/SSH.Client.Setup.$version.exe"
           $blockmap = "$installer.blockmap"
-          if (!(Test-Path $installer) -or !(Test-Path $blockmap)) { throw 'Installer assets missing' }
-          $lines = foreach ($file in @($installer, $blockmap)) {
+          $manifest = "release/latest.yml"
+          if (!(Test-Path $installer) -or !(Test-Path $blockmap) -or !(Test-Path $manifest)) { throw 'Installer assets missing' }
+          $lines = foreach ($file in @($installer, $blockmap, $manifest)) {
             $hash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
             $assetName = [IO.Path]::GetFileName($file).Replace(' ', '.')
             "$hash  $assetName"
           }
           [IO.File]::WriteAllLines((Join-Path $PWD 'release/SHA256SUMS.txt'), $lines, [Text.UTF8Encoding]::new($false))
-          gh release create "v$version" $installer $blockmap 'release/SHA256SUMS.txt' --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --draft --title "Obshaga SSH Client $version" --notes-file "docs/public/releases/$version.md"
+          gh release create "v$version" $installer $blockmap $manifest 'release/SHA256SUMS.txt' --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --draft --title "Obshaga SSH Client $version" --notes-file "docs/public/releases/$version.md"
           if ($LASTEXITCODE -ne 0) { throw 'GitHub release creation failed' }

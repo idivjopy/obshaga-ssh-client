@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { ProfileStore, SecretStore } from "./storage";
 import { Sessions } from "./sessions";
 import { Files } from "./files";
+import { configureUpdates } from "./updates";
 import {
   folderSchema,
   identifier,
@@ -134,6 +135,18 @@ else {
         });
       }
       const noArgs = z.undefined();
+      let dirtyEditors = false;
+      handle("dirtyEditors", z.boolean(), (dirty) => {
+        dirtyEditors = dirty;
+      });
+      handle(
+        "checkForUpdates",
+        noArgs,
+        configureUpdates(
+          currentWindow,
+          () => !dirtyEditors && !files.hasPendingTransfers(),
+        ),
+      );
       const sessionPath = z.tuple([identifier, remotePath]);
       handle("library", noArgs, () => profiles.read());
       handle("saveProfile", profileInputSchema, (input) =>
@@ -214,6 +227,7 @@ else {
         files.cancelSession(id);
         sessions.disconnect(id);
       });
+      handle("reconnect", identifier, (id) => sessions.reconnect(id));
       handle("closeSession", identifier, (id) => {
         files.closeSession(id);
         sessions.close(id);

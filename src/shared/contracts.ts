@@ -104,6 +104,8 @@ export interface ProfileInput extends Omit<Profile, "secretRef"> {
 export type SaveReply =
   { kind: "saved"; document: RemoteDocument } | { kind: "conflict" };
 export interface Api {
+  checkForUpdates(): Promise<void>;
+  dirtyEditors(dirty: boolean): Promise<void>;
   library(): Promise<Library>;
   saveProfile(input: ProfileInput): Promise<Library>;
   deleteProfile(id: string): Promise<Library>;
@@ -120,6 +122,7 @@ export interface Api {
     secret?: string;
   }): Promise<SessionInfo>;
   disconnect(id: string): Promise<void>;
+  reconnect(id: string): Promise<SessionInfo>;
   closeSession(id: string): Promise<void>;
   attach(id: string): Promise<void>;
   write(id: string, data: string): Promise<void>;

@@ -12,9 +12,15 @@ files:
   - CHANGELOG.md
   - assets/**/*
 asar: true
+publish:
+  provider: github
+  owner: idivjopy
+  repo: obshaga-ssh-client
+  releaseType: release
 win:
   target: nsis
   signExecutable: false
+  artifactName: SSH.Client.Setup.${version}.${ext}
   icon: assets/app.ico
 nsis:
   oneClick: false

@@ -3,6 +3,8 @@ import type { Api, AppEvent } from "../shared/contracts";
 const invoke = <T>(name: string, input?: unknown): Promise<T> =>
   ipcRenderer.invoke(`ssh:${name}`, input);
 const api: Api = {
+  checkForUpdates: () => invoke("checkForUpdates"),
+  dirtyEditors: (dirty) => invoke("dirtyEditors", dirty),
   library: () => invoke("library"),
   saveProfile: (input) => invoke("saveProfile", input),
   deleteProfile: (id) => invoke("deleteProfile", id),
@@ -15,6 +17,7 @@ const api: Api = {
   forgetHost: (id) => invoke("forgetHost", id),
   connect: (input) => invoke("connect", input),
   disconnect: (id) => invoke("disconnect", id),
+  reconnect: (id) => invoke("reconnect", id),
   closeSession: (id) => invoke("closeSession", id),
   attach: (id) => invoke("attach", id),
   write: (id, data) => invoke("write", [id, data]),

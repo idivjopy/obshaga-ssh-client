@@ -346,7 +346,7 @@ export function Workspace({
             {["failed", "disconnected"].includes(session.state) ? (
               <button onClick={onReconnect}>
                 <RotateCw size={14} />
-                Повторить в новой вкладке
+                Переподключиться
               </button>
             ) : (
               <button onClick={() => run(window.ssh.disconnect(session.id))}>
